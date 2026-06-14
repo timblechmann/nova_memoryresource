@@ -16,6 +16,7 @@ allocation and deallocation guarantees and is great for e.g. real-time audio thr
 |------|---------|-------|
 | `tlsf_memory_resource` | [tlsf](https://github.com/mattconte/tlsf) | Real-time safe, $O(1)$ allocations. |
 | `mimalloc_memory_resource` | [mimalloc](https://github.com/microsoft/mimalloc) | Backed by a purely-local `mi_heap_t`. Requires mimalloc v3. |
+| `static_monotonic_buffer_resource` | None (header-only) | Monotonic allocator with compile-time fixed buffer. |
 
 ## Usage
 
@@ -62,9 +63,44 @@ nova::pmr::tlsf_memory_resource<> mr( 65536, nova::pmr::enable_memory_locking );
 nova::pmr::tlsf_memory_resource< nova::pmr::static_size< 65536 > > mr( nova::pmr::enable_memory_locking );
 ```
 
+## Static Monotonic Buffer Resource
+
+The `static_monotonic_buffer_resource` is a header-only monotonic allocator with a compile-time fixed buffer, based on [std::pmr::monotonic_buffer_resource](https://en.cppreference.com/w/cpp/memory/monotonic_buffer_resource) but with static storage. Memory is only freed when the resource is destroyed. This makes it ideal for temporary allocations in tight loops or real-time contexts.
+
+### Policy Tags
+
+| Policy | Effect |
+|--------|--------|
+| `static_size<N>` | Embeds an `N`-byte buffer directly in the object. **Required.** |
+| `use_mutex<M>` | Protects allocations with mutex `M` (default: `std::mutex`). |
+| `lock_memory` | Locks buffer into physical RAM via `mlock`/`VirtualLock`. |
+
+### Examples
+
+```cpp
+#include <nova/pmr/static_monotonic_buffer_resource.hpp>
+
+// 64 KB static buffer, single-threaded
+nova::pmr::static_monotonic_buffer_resource< nova::pmr::static_size< 65536 > > mr;
+
+// 64 KB static buffer, thread-safe
+nova::pmr::static_monotonic_buffer_resource< nova::pmr::static_size< 65536 >,
+                                             nova::pmr::use_mutex<> > mr;
+
+// Static buffer with memory locking
+nova::pmr::static_monotonic_buffer_resource< nova::pmr::static_size< 65536 >,
+                                             nova::pmr::lock_memory > mr;
+
+// Query allocation state
+std::size_t used = mr.used();
+std::size_t available = mr.available();
+bool locked = mr.is_memory_locked();
+```
+
 ## Requirements
 
 - C++20 (GCC 12+, Clang 20+, MSVC 2022+)
+- [nova_parameter](https://github.com/timblechmann/nova_parameter) v0.9+
 
 ## Build & test
 
