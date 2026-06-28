@@ -4,21 +4,20 @@
 
 C++ `std::pmr::memory_resource` implementations for various allocators.
 
-## Highlight: TLSF Memory Resource
-
-The `tlsf_memory_resource` is a **real-time safe** memory allocator powered by the excelent
-[Two-Level Segregated Fit (TLSF)](https://github.com/mattconte/tlsf) algorithm. It provides $O(1)$ constant time
-allocation and deallocation guarantees and is great for e.g. real-time audio threads.
-
 ## Components
 
 | Type | Backend | Notes |
 |------|---------|-------|
 | `tlsf_memory_resource` | [tlsf](https://github.com/mattconte/tlsf) | Real-time safe, $O(1)$ allocations. |
 | `mimalloc_memory_resource` | [mimalloc](https://github.com/microsoft/mimalloc) | Backed by a purely-local `mi_heap_t`. Requires mimalloc v3. |
-| `static_monotonic_buffer_resource` | None (header-only) | Monotonic allocator with compile-time fixed buffer. |
+| `static_monotonic_buffer_resource` | C++17 with <memory_resource> | Monotonic allocator with compile-time fixed buffer. |
 
-## Usage
+
+### TLSF Memory Resource
+
+The `tlsf_memory_resource` is a **real-time safe** memory allocator powered by the excelent
+[Two-Level Segregated Fit (TLSF)](https://github.com/mattconte/tlsf) algorithm. It provides $O(1)$ constant time
+allocation and deallocation guarantees and is great for e.g. real-time audio threads.
 
 `tlsf_memory_resource` is configured through policy tags:
 
@@ -28,7 +27,7 @@ allocation and deallocation guarantees and is great for e.g. real-time audio thr
 | `use_mutex<M>` | Protects allocations with mutex `M` (default: `std::mutex`). |
 | `lock_memory` | Locks the pool into physical memory via `mlock` (POSIX) / `VirtualLock` (Windows), preventing pagefaults. |
 
-### Basic Examples
+#### Examples
 
 ```cpp
 #include <nova/pmr/tlsf_memory_resource.hpp>
@@ -46,14 +45,7 @@ nova::pmr::tlsf_memory_resource<> mr( 65536 );
 
 // Dynamic pool of 64 KB, thread-safe
 nova::pmr::tlsf_memory_resource< nova::pmr::use_mutex< std::mutex > > mr( 65536 );
-```
 
-### Memory Locking (Real-Time Safety)
-
-Lock the memory pool into physical RAM to prevent OS page-outs during audio processing or other real-time tasks.
-Locking is **best-effort**: if the OS call fails (e.g., insufficient privileges), the pool remains functional but unlocked.
-
-```cpp
 // Compile-time memory locking (always locked)
 nova::pmr::tlsf_memory_resource< nova::pmr::static_size< 65536 >,
                                  nova::pmr::lock_memory > mr;
@@ -63,11 +55,28 @@ nova::pmr::tlsf_memory_resource<> mr( 65536, nova::pmr::enable_memory_locking );
 nova::pmr::tlsf_memory_resource< nova::pmr::static_size< 65536 > > mr( nova::pmr::enable_memory_locking );
 ```
 
-## Static Monotonic Buffer Resource
+### Mimalloc Memory Resource
+
+The `mimalloc_memory_resource` is a general-purpose allocator backed by a purely-local [`mi_heap_t`](https://microsoft.github.io/mimalloc)
+instance from the **mimalloc** library v3. Each resource owns its own heap, providing fast, isolated allocations with no
+cross-contention — ideal as a drop-in replacement for `std::pmr::unsynchronized_pool_resource` or
+`std::pmr::monotonic_buffer_resource` when deallocation is required.
+
+#### Examples
+
+```cpp
+#include <nova/pmr/mimalloc_memory_resource.hpp>
+
+// Default-constructed — owns a private mi_heap_t
+nova::pmr::mimalloc_memory_resource mr;
+std::pmr::vector<int> v({1, 2, 3}, &mr);
+```
+
+### Static Monotonic Buffer Resource
 
 The `static_monotonic_buffer_resource` is a header-only monotonic allocator with a compile-time fixed buffer, based on [std::pmr::monotonic_buffer_resource](https://en.cppreference.com/w/cpp/memory/monotonic_buffer_resource) but with static storage. Memory is only freed when the resource is destroyed. This makes it ideal for temporary allocations in tight loops or real-time contexts.
 
-### Policy Tags
+`static_monotonic_buffer_resource` is configured through policy tags:
 
 | Policy | Effect |
 |--------|--------|
@@ -75,7 +84,7 @@ The `static_monotonic_buffer_resource` is a header-only monotonic allocator with
 | `use_mutex<M>` | Protects allocations with mutex `M` (default: `std::mutex`). |
 | `lock_memory` | Locks buffer into physical RAM via `mlock`/`VirtualLock`. |
 
-### Examples
+#### Examples
 
 ```cpp
 #include <nova/pmr/static_monotonic_buffer_resource.hpp>
