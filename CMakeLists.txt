@@ -24,7 +24,7 @@ endif()
 
 function(nova_mr_install_pmr)
     if (NOT COMMAND CPMAddPackage)
-        set(CPM_DOWNLOAD_VERSION 0.42.1)
+        set(CPM_DOWNLOAD_VERSION 0.42.3)
         if(NOT EXISTS "${CMAKE_BINARY_DIR}/cmake/CPM.cmake")
         message(STATUS "Downloading CPM.cmake ${CPM_DOWNLOAD_VERSION}...")
         file(DOWNLOAD
@@ -48,7 +48,7 @@ if (NOVA_MR_MIMALLOC AND NOT TARGET ${NOVA_MR_MIMALLOC_TARGET})
     CPMAddPackage(
         NAME mimalloc
         GITHUB_REPOSITORY microsoft/mimalloc
-        VERSION 3.2.8
+        VERSION 3.3.2
         OPTIONS "MI_OVERRIDE OFF"
                 "MI_BUILD_TESTS OFF"
                 "MI_BUILD_SHARED OFF"
@@ -131,7 +131,7 @@ if(NOVA_BUILD_TESTS)
             CPMAddPackage(
                 NAME Catch2
                 GITHUB_REPOSITORY catchorg/Catch2
-                VERSION 3.14.0
+                VERSION 3.15.1
             )
         endblock()
         list(APPEND CMAKE_MODULE_PATH ${Catch2_SOURCE_DIR}/extras)
